@@ -13,10 +13,12 @@
     "sync:window": "node --env-file=.env scripts/sync.mjs",
     "sync:requests": "node --env-file=.env scripts/sync.mjs --requests-only",
     "sync:dry": "DRY_RUN=1 node --env-file=.env scripts/sync.mjs",
-    "test": "node scripts/dev/test-model.mjs && node scripts/dev/test-bsd.mjs && node scripts/dev/test-value.mjs && node scripts/dev/test-live.mjs && node scripts/dev/test-board.mjs && node scripts/dev/test-secrets.mjs && node scripts/dev/test-requests.mjs && node scripts/dev/test-daily.mjs && node scripts/dev/test-grouping.mjs && node scripts/dev/test-receipts.mjs && node scripts/dev/test-receipt-preview.mjs && node scripts/dev/test-keys.mjs && node scripts/dev/test-route.mjs && node scripts/dev/test-rules-contract.mjs",
+    "test": "node scripts/dev/test-model.mjs && node scripts/dev/test-bsd.mjs && node scripts/dev/test-value.mjs && node scripts/dev/test-live.mjs && node scripts/dev/test-board.mjs && node scripts/dev/test-secrets.mjs && node scripts/dev/test-requests.mjs && node scripts/dev/test-daily.mjs && node scripts/dev/test-grouping.mjs && node scripts/dev/test-receipts.mjs && node scripts/dev/test-receipt-preview.mjs && node scripts/dev/test-keys.mjs && node scripts/dev/test-route.mjs && node scripts/dev/test-admin.mjs && node scripts/dev/test-profiles.mjs && node scripts/dev/test-rules-contract.mjs",
     "live": "node scripts/live.mjs",
     "live:local": "node --env-file=.env scripts/live.mjs",
     "probe:live": "node --env-file=.env scripts/probe-live.mjs",
+    "test:admin": "node scripts/dev/test-admin.mjs",
+    "test:profiles": "node scripts/dev/test-profiles.mjs",
     "test:live-run": "node scripts/dev/test-live-run.mjs",
     "test:requests-run": "node scripts/dev/test-requests-run.mjs",
     "test:e2e": "node scripts/dev/test-live-run.mjs && node scripts/dev/test-requests-run.mjs",
@@ -27,7 +29,10 @@
     "schedule:local": "node --env-file=.env scripts/schedule.mjs",
     "picks": "node scripts/picks.mjs",
     "picks:local": "node --env-file=.env scripts/picks.mjs",
-    "picks:why": "node --env-file=.env scripts/picks.mjs --why"
+    "picks:why": "node --env-file=.env scripts/picks.mjs --why",
+    "profiles": "node scripts/backfill-profiles.mjs",
+    "profiles:local": "node --env-file=.env scripts/backfill-profiles.mjs",
+    "profiles:dry": "node --env-file=.env scripts/backfill-profiles.mjs --dry"
   },
   "dependencies": {
     "bootstrap": "^5.3.3",

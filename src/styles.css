@@ -385,3 +385,16 @@ main .list-group-item-action:focus-visible, main [role="button"][tabindex="0"]:f
 @keyframes glow-pulse { 0% { box-shadow: 0 0 0 0 rgba(25,211,138,.55); } 60% { box-shadow: 0 0 0 .7rem rgba(25,211,138,0); } 100% { box-shadow: 0 0 0 0 rgba(25,211,138,0); } }
 .backdrop-photo.on { animation: drift 70s ease-in-out infinite alternate; will-change: transform; }   /* a very slow pan; the only other loop besides the live pulse */
 @keyframes drift { from { transform: scale(1.04) translate3d(0, 0, 0); } to { transform: scale(1.12) translate3d(-1.5%, -1%, 0); } }
+
+/* ---- Admin console ---- */
+.adm-who { max-width: 260px; min-width: 190px; flex: 0 1 260px; }
+.adm-dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--iq-green); animation: adm-ping 2s ease-out infinite; }
+@keyframes adm-ping { 0% { box-shadow: 0 0 0 0 rgba(25, 211, 138, .55); } 70%, 100% { box-shadow: 0 0 0 .55rem rgba(25, 211, 138, 0); } }
+.adm-bars { display: flex; align-items: flex-end; gap: 6px; height: 92px; }
+.adm-bar { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.adm-bar i { display: block; width: 100%; min-height: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--iq-gold), #b38b12); transform-origin: bottom center; animation: grow-y .6s cubic-bezier(.2, .7, .2, 1) both; }
+.adm-bar i.zero { background: rgba(255, 255, 255, .12); }
+.adm-bar span { font-size: .65rem; line-height: 14px; color: var(--bs-secondary-color); }
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: none; } }
+.adm-new { animation: adm-flash 5s ease-out backwards; }
+@keyframes adm-flash { 0%, 35% { background: rgba(25, 211, 138, .22); } 100% { background: #0a1f16; } }

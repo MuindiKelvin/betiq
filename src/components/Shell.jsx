@@ -6,9 +6,13 @@ import Credit from "./Credit";
 import { useSlider } from "./SlideNav";
 import { useHotkeys, useShortcuts } from "./Shortcuts";
 import { isVerified } from "../lib/verified";
+import { isAdmin } from "../lib/admin";
 
 export const TABS = [["explore", "Explore", "compass"], ["live", "Live", "broadcast"], ["daily", "Daily Picks", "calendar2-check"], ["picks", "My Picks", "star-fill"], ["history", "History", "clock-history"], 
   ["profile", "Profile", "person-fill"], ["help", "Help", "question-circle-fill"]];
+// Administrators get one more page, last in the list so the number keys 1 to 7 stay the same for everybody (8 = Admin).
+export const ADMIN_TAB = ["admin", "Admin", "shield-lock-fill"];
+export const tabsFor = (user) => (isAdmin(user) ? [...TABS, ADMIN_TAB] : TABS);
 
 export function SideNav({ tab, onSelect, user, onSignOut }) {
   const liveCount = useLiveCount(), nav = useRef(null), { openHelp } = useShortcuts();
@@ -17,7 +21,7 @@ export function SideNav({ tab, onSelect, user, onSignOut }) {
     <div className="d-flex flex-column h-100">
       <div className="side-brand"><i className="bi bi-dribbble brand-ball" /><div><div className="brand">Bet<span>IQ</span></div><div className="tiny text-body-secondary">Analyze · Predict · Bet Smart</div></div></div>
       <nav ref={nav} className="side-nav px-3 py-3 d-flex flex-column gap-1 flex-fill">
-        {TABS.map(([k, l, i]) => <button key={k} type="button" className={"side-link" + (tab === k ? " active" : "")} onClick={() => onSelect(k)}><i className={`bi bi-${i}`} />{l}{k === "live" && liveCount > 0 && <span className="badge bg-danger live-pulse ms-auto">{liveCount}</span>}</button>)}
+        {tabsFor(user).map(([k, l, i]) => <button key={k} type="button" className={"side-link" + (tab === k ? " active" : "")} onClick={() => onSelect(k)}><i className={`bi bi-${i}`} />{l}{k === "live" && liveCount > 0 && <span className="badge bg-danger live-pulse ms-auto">{liveCount}</span>}{k === "admin" && <span className="badge bg-warning text-dark ms-auto">staff</span>}</button>)}
         <span className="ind" aria-hidden="true" />
       </nav>
       <div className="side-user">

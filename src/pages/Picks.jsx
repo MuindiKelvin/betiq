@@ -78,7 +78,7 @@ function PickLine({ p, lg, dense, canEdit, editing, flash, leaving, onGone, onEd
 }
 
 // Colour of a day by its hit rate; grey while nothing has settled.
-const tone = (r) => (!r.settled ? "secondary" : r.won / r.settled >= 0.6 ? "success" : r.won / r.settled >= 0.4 ? "warning" : "danger");
+export const tone = (r) => (!r.settled ? "secondary" : r.won / r.settled >= 0.6 ? "success" : r.won / r.settled >= 0.4 ? "warning" : "danger");
 const shortDay = (t) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 // One chip per recent finished day (the last 7 days; colour = hit rate): tap to open that day and scroll to it.
@@ -94,7 +94,8 @@ function DayStrip({ list, onJump }) {
 }
 
 // One match day. The header is a one-line summary that opens and closes the day; the picks (8 per page) are inside.
-function Receipt({ r, d, who, open, onToggle, onPreview, renderPick }) {
+// extra (optional): more receipt options for the PDF, e.g. { tag, title } from the Admin console (same object the preview gets).
+export function Receipt({ r, d, who, extra, open, onToggle, onPreview, renderPick }) {
   const [saved, setSaved] = useState(false), name = (c) => d.byCode[c]?.name ?? null, pg = usePaged(r.picks, 8, r.key), rate = r.settled ? r.won / r.settled : null;
   const key = (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onToggle(); } };
   return (
@@ -106,7 +107,7 @@ function Receipt({ r, d, who, open, onToggle, onPreview, renderPick }) {
         {r.profit != null && <strong className={"small " + (r.profit >= 0 ? "text-success" : "text-danger")}>{money(r.profit)}</strong>}
         <Badge bg={r.open ? "warning" : "success"} text={r.open ? "dark" : undefined}>{r.open ? `Ongoing · ${r.openCount} pending` : "Finished"}</Badge>
         <Button size="sm" variant="outline-secondary" aria-label="Preview receipt" title="Preview the receipt before downloading" onClick={(e) => { e.stopPropagation(); onPreview(r); }}><i className="bi bi-eye me-1" aria-hidden="true" />Preview</Button>
-        <Button size="sm" variant="outline-secondary" onClick={(e) => { e.stopPropagation(); downloadReceipt(r, { leagueName: name, who }); setSaved(true); setTimeout(() => setSaved(false), 1800); }}><i className={"bi me-1 " + (saved ? "bi-check2 text-success pop" : "bi-download")} aria-hidden="true" />{saved ? "Downloaded" : "Download"}</Button>
+        <Button size="sm" variant="outline-secondary" onClick={(e) => { e.stopPropagation(); downloadReceipt(r, { leagueName: name, who, ...extra }); setSaved(true); setTimeout(() => setSaved(false), 1800); }}><i className={"bi me-1 " + (saved ? "bi-check2 text-success pop" : "bi-download")} aria-hidden="true" />{saved ? "Downloaded" : "Download"}</Button>
       </Card.Header>
       {open && <div className="expand">
         <ListGroup variant="flush">{pg.slice.map(renderPick)}</ListGroup>

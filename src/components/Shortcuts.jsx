@@ -26,7 +26,7 @@ function step(dir) {
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
 const MOD = mac ? "⌘" : "Ctrl";
 export const SHORTCUTS = [
-  ["Go to", [[["1", "…", "7"], "Explore, Live, Daily Picks, My Picks, History, Profile, Help"], [["/"], "Search teams and competitions"], [[MOD, "K"], "Search, also while typing"], [["Esc"], "Back one step (match, player, team, competition)"], [["B"], "Back one step"]]],
+  ["Go to", [[["1", "…", "7"], "Explore, Live, Daily Picks, My Picks, History, Profile, Help (8: Admin, administrators only)"], [["/"], "Search teams and competitions"], [[MOD, "K"], "Search, also while typing"], [["Esc"], "Back one step (match, player, team, competition)"], [["B"], "Back one step"]]],
   ["Lists and tabs", [[["J"], "Next match, card or receipt"], [["K"], "Previous one"], [["Enter"], "Open the focused item"], [["["], "Previous tab"], [["]"], "Next tab"]]],
   ["Live and Daily Picks", [[["←"], "Previous day"], [["→"], "Next day"], [["T"], "Today"], [["A"], "Live page: all matches"], [["L"], "Live page: in play now"], [["F"], "Live page: finished"], [["U"], "Live page: upcoming"]]],
   ["Help", [[["?"], "Show this list"]]],

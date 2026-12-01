@@ -85,6 +85,7 @@ export function layoutReceipt(r, { leagueName = () => null, who = "", now = Date
   r.picks.forEach((p, i) => {
     wrap(`${i + 1}. ${p.home} vs ${p.away}`, 48).forEach((ln) => { text(ln, { size: 9, bold: true }); y += 11; });
     const lg = leagueName(p.league); if (lg) { text(wrap(lg, 60, 1)[0], { size: 7.5, col: C.grey }); y += 10; }
+    const by = p.by ? wrap(p.by, 40, 1)[0] : ""; if (by) { text("Player: " + by, { size: 7.5, col: C.grey }); y += 10; }   // admin sheet: whose pick this is
     wrap(`${MARKETS[pickMarket(p)]?.label ?? ""}: ${pickLabel(p)}${p.prob != null ? ` (${pct(p.prob)})` : ""}`, 55).forEach((ln) => { text(ln, { size: 8 }); y += 10; });
     const odds = p.odds ? `Odds ${p.odds.toFixed(2)}${p.stake ? ` · Stake ${p.stake}` : ""}` : "";
     if (odds) text(odds, { size: 8, col: C.grey });
@@ -141,11 +142,13 @@ export function receiptSvgParts({ items }) {
 
 // File name with the match day as day-month-year: "betiq-receipt-25-11-2026.pdf" (daily picks: "betiq-receipt-daily-25-11-2026-L1.pdf").
 // "/" cannot be used in a file name, so the parts are joined with "-". The receipt key itself stays year-month-day so it sorts and groups correctly.
-export const receiptFile = (r) => `betiq-receipt-${r.key.replace(/(\d{4})-(\d{2})-(\d{2})/, "$3-$2-$1")}.pdf`;
+// tag (optional): a short label added to the name, e.g. the player an administrator downloads the receipt for -> "betiq-receipt-25-11-2026-kevin-muindi.pdf".
+export const slug = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
+export const receiptFile = (r, tag) => `betiq-receipt-${r.key.replace(/(\d{4})-(\d{2})-(\d{2})/, "$3-$2-$1")}${slug(tag) ? "-" + slug(tag) : ""}.pdf`;
 
 export function downloadReceipt(r, opts) {
   const url = URL.createObjectURL(new Blob([receiptPdf(r, opts)], { type: "application/pdf" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: receiptFile(r) });
+  const a = Object.assign(document.createElement("a"), { href: url, download: receiptFile(r, opts?.tag) });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

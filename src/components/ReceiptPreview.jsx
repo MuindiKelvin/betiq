@@ -4,7 +4,7 @@ import { downloadReceipt, layoutReceipt, receiptFile, receiptSvgParts } from "..
 
 // Shows a receipt as it will be printed in the PDF, before it is downloaded. It is drawn from the same layout the PDF is written from, and the
 // "printed" time is fixed when the preview opens and reused by Download, so the file matches what is on screen.
-// receipt: the receipt object (null = closed). opts: { leagueName, who, title, badge } as for downloadReceipt.
+// receipt: the receipt object (null = closed). opts: { leagueName, who, title, badge, tag } as for downloadReceipt (tag only changes the file name).
 export default function ReceiptPreview({ receipt, opts = {}, onHide }) {
   const last = useRef(null);
   if (receipt) last.current = receipt;               // keep drawing it while the dialog fades out
@@ -15,7 +15,7 @@ export default function ReceiptPreview({ receipt, opts = {}, onHide }) {
   return (
     <Modal show={!!receipt} onHide={onHide} centered scrollable contentClassName="iq-modal" aria-labelledby="receipt-preview-title">
       <Modal.Header closeButton>
-        <Modal.Title as="h2" className="h5 mb-0" id="receipt-preview-title"><i className="bi bi-eye me-2 text-primary" />Preview{shown ? <span className="text-body-secondary fw-normal"> · {receiptFile(shown)}</span> : null}</Modal.Title>
+        <Modal.Title as="h2" className="h5 mb-0" id="receipt-preview-title"><i className="bi bi-eye me-2 text-primary" />Preview{shown ? <span className="text-body-secondary fw-normal"> · {receiptFile(shown, opts.tag)}</span> : null}</Modal.Title>
       </Modal.Header>
       <Modal.Body>
         {layout && (

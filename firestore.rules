@@ -2,6 +2,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     function numOrNull(v) { return v == null || v is number; }
+    function strOrNull(v, n) { return v == null || (v is string && v.size() <= n); }
+    // Administrators: a signed-in user whose email the provider has verified and that is on this list. The same two addresses are in src/lib/admin.js
+    // (`npm test` fails if the lists differ). To add or remove an administrator, change both, then deploy the rules.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() in ['kelvinmuindi10@gmail.com', 'kevinmuindi10@gmail.com'];
+    }
 
     // Synced data: signed-in users can read; nobody can write from the browser (only the sync script, via the admin key).
     // NOTE: large map/array fields in these documents are exempted from indexing in firestore.indexes.json (not here),
@@ -31,6 +39,25 @@ service cloud.firestore {
         && (!('oid' in request.resource.data) || request.resource.data.oid is int)
         && request.resource.data.at == request.time;
       allow update, delete: if false;
+    }
+    // A player's profile (name, email, photo, last visit), saved by the app when the player signs in (src/lib/profile.js). The player reads and writes only their own;
+    // administrators can read them all (the Admin console lists players with them). The stored email must be the one on the sign-in token, so a profile can not claim another address.
+    match /users/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'photo', 'joined', 'lastSeen'])
+        && request.resource.data.keys().hasAll(['email', 'lastSeen'])
+        && request.resource.data.email is string && request.resource.data.email == request.auth.token.email
+        && strOrNull(request.resource.data.get('name', null), 120)
+        && strOrNull(request.resource.data.get('photo', null), 600)
+        && strOrNull(request.resource.data.get('joined', null), 60)
+        && request.resource.data.lastSeen == request.time;
+    }
+    // Administrators can read the picks of every player (a collection-group query on `picks`, used by the Admin console). Reading only: the rules for creating,
+    // editing and deleting a pick (next block) name the owner alone, so an administrator can not change anybody's picks.
+    match /{path=**}/picks/{id} {
+      allow read: if isAdmin();
     }
     // A user's own picks: created (shape below), read, deleted, and edited in four fields only (see the update rule).
     match /users/{uid}/picks/{id} {

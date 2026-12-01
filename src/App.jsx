@@ -20,9 +20,11 @@ import Daily from "./pages/Daily";
 import { LiveProvider } from "./lib/useLive";
 import MatchView from "./pages/MatchView";
 import Profile from "./pages/Profile";
+import Admin from "./pages/Admin";
+import { saveProfile } from "./lib/profile";
 import Help from "./pages/Help";
 import Credit from "./components/Credit";
-import { GlobalSearch, HelpButton, MenuButton, MobileNav, SideNav, TABS } from "./components/Shell";
+import { GlobalSearch, HelpButton, MenuButton, MobileNav, SideNav, tabsFor } from "./components/Shell";
 import { ToastProvider } from "./components/Toasts";
 import { ShortcutsProvider, useHotkeys } from "./components/Shortcuts";
 import { morph, visibleRow } from "./lib/vt";
@@ -68,6 +70,7 @@ function Main() {
   const [team, setTeam] = useState(null), [player, setPlayer] = useState(null), [ent, setEnt] = useState(null), [view, setView] = useState(null), [pre, setPre] = useState(null);
   const [err, setErr] = useState(null), [d, setD] = useState(null);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => { if (user) saveProfile(user); }, [user?.uid]);   // eslint-disable-line react-hooks/exhaustive-deps  -- once per sign-in: the profile the Admin console lists (lib/profile.js)
 
   // two documents at startup: the competition catalog and the global team index. Everything else loads when a competition is opened.
   useEffect(() => {
@@ -138,8 +141,8 @@ function Main() {
   };
   const go = (k) => { if (k === "explore" && tab === "explore") { setComp(null); setMode("browse"); } clear(); setTab(k); };   // the sidebar entry of the current page returns to its start
   const out = () => signOut(auth);
-  // keyboard: 1..7 open the sidebar pages, Esc / B go back (letters never fire while typing; see components/Shortcuts.jsx)
-  useHotkeys(user && d ? { ...Object.fromEntries(TABS.map(([k], i) => [String(i + 1), () => go(k)])), Escape: back, b: back } : {});
+  // keyboard: 1..7 open the sidebar pages (8: Admin, administrators only), Esc / B go back (letters never fire while typing; see components/Shortcuts.jsx)
+  useHotkeys(user && d ? { ...Object.fromEntries(tabsFor(user).map(([k], i) => [String(i + 1), () => go(k)])), Escape: back, b: back } : {});
   if (user === undefined) return <Backdrop />;
   if (!user) return <Login onError={setErr} err={err} />;
   const page = d && ({
@@ -151,6 +154,7 @@ function Main() {
     live: <Live d={d} nav={nav} />,
     daily: <Daily user={user} d={d} />,
     profile: <Profile user={user} d={d} onSignOut={out} />,
+    admin: <Admin user={user} d={d} />,
     help: <Help />,
   }[tab] ?? <Picks key={tab} user={user} d={d} nav={nav} history={tab === "history"} />);
   const Page = { manager: Manager, referee: Referee, venue: Venue }[ent?.kind];

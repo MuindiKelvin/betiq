@@ -102,6 +102,44 @@ assert.ok(/allow update, delete: if false;/.test(reqRules), "requests must stay 
 const { EDITABLE } = await import("../../src/lib/pickstate.js"); assert.deepEqual([...EDITABLE].sort(), [...editable].sort(), "EDITABLE in pickstate.js must equal the rule's list");
 ok("client edits touch only picks and only the editable keys (" + updWrites.length + " site)");
 
+/* ---------- administrators and player profiles ---------- */
+{
+  const { ADMIN_EMAILS } = await import("../../src/lib/admin.js");
+  const fn = /function isAdmin\(\)[\s\S]*?\n    \}/.exec(rules)?.[0]; assert.ok(fn, "the rules must define isAdmin()");
+  assert.match(fn, /request\.auth != null/, "isAdmin() needs a signed-in user");
+  assert.match(fn, /request\.auth\.token\.get\('email_verified', false\) == true/, "isAdmin() must require a verified email");
+  assert.deepEqual(list(/\.lower\(\) in \[([^\]]*)\]/.exec(fn)?.[1] ?? "").sort(), [...ADMIN_EMAILS].sort(), "the administrators in firestore.rules and in src/lib/admin.js must be the same list");
+  ok("isAdmin() needs a verified email and names the same administrators as the app (" + ADMIN_EMAILS.join(", ") + ")");
+
+  // administrators may only READ: every statement that mentions isAdmin() is get / list / read
+  const stmts = [...rules.matchAll(/allow\s+([a-z, ]+):[^;]*;/g)].filter((m) => m[0].includes("isAdmin()"));
+  assert.ok(stmts.length >= 3, "expected admin read rules for players and picks");
+  for (const m of stmts) for (const method of m[1].split(",").map((x) => x.trim())) assert.ok(["get", "list", "read"].includes(method), `isAdmin() must never grant "${method}"`);
+  const grp = block("match /{path=**}/picks/{id}");
+  assert.match(grp, /allow read: if isAdmin\(\);/, "administrators read every player's picks through the collection group");
+  for (const m of grp.matchAll(/allow\s+([a-z, ]+):/g)) assert.equal(m[1].trim(), "read", "the collection-group rule is read-only");
+  assert.ok(!/isAdmin/.test(pickRules), "creating, editing and deleting a pick is for the owner alone");
+  assert.match(rules, /rules_version = '2'/, "collection-group rules need rules version 2");
+  ok("administrators can only read: picks (collection group) and profiles; the pick rules name the owner alone");
+
+  const prof = block("match /users/{uid} {"), profAllowed = only(prof), profRequired = all(prof);
+  assert.match(prof, /allow create, update: if request\.auth != null && request\.auth\.uid == uid/, "only the owner writes a profile");
+  assert.match(prof, /request\.resource\.data\.email == request\.auth\.token\.email/, "the stored email must be the signed-in email");
+  assert.match(prof, /request\.resource\.data\.lastSeen == request\.time/, "lastSeen must be the server time");
+  assert.ok(!/allow[^;]*\bdelete\b/.test(prof), "a profile can not be deleted by clients");
+  assert.ok(/allow list: if isAdmin\(\);/.test(prof), "only administrators list profiles");
+  const profWrites = writes(/^\s*doc\(\s*db\s*,\s*"users"\s*,\s*[^,]+\)\s*$/);
+  assert.equal(profWrites.length, 1, `expected the one profile write in src/, found ${profWrites.length}`);
+  for (const w of profWrites) {
+    assert.ok(!w.spread, `${w.file}: a spread hides keys from this check`);
+    for (const k of w.keys) assert.ok(profAllowed.includes(k), `${w.file}: profile sends "${k}" but firestore.rules does not allow it`);
+    for (const k of profRequired) assert.ok(w.keys.includes(k), `${w.file}: profile is missing required "${k}"`);
+    assert.match(w.body, /lastSeen\s*:\s*serverTimestamp\(\)/, `${w.file}: lastSeen must be serverTimestamp()`);
+    assert.match(w.body, /email\s*:\s*user\.email\b/, `${w.file}: email must be the signed-in user's email`);
+  }
+  ok("the profile write in src/ matches the rules (keys, server time, signed-in email)");
+}
+
 /* ---------- never writable / never readable by clients ---------- */
 const readable = list(/coll in \[([^\]]*)\]/.exec(rules)[1]);
 for (const c of ["system", "users", "requests"]) assert.ok(!readable.includes(c), `"${c}" must not be in the public read list`);
