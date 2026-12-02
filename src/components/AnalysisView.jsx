@@ -4,6 +4,7 @@ import { MARKETS, dateTimeLabel, pct, shortDate } from "../lib/util";
 import { fairOdds } from "../lib/model";
 import { selProb } from "../lib/analysis";
 import { assess, parseOdds, removeMargin } from "../lib/value";
+import { betStart } from "../lib/pickstate";
 import { CompareRow, Crest, FormChips, Ring, Spark, Stat } from "./ui";
 import { Count } from "./Motion";
 import { stagger } from "../lib/motion";
@@ -55,9 +56,12 @@ const TIER = { value: ["success", "Value: the model rates this more likely than 
 const readBank = () => { try { return localStorage.getItem("betiq.bankroll") ?? ""; } catch { return ""; } };
 const writeBank = (v) => { try { localStorage.setItem("betiq.bankroll", v); } catch { /* storage unavailable */ } };
 
-function BetCard({ out, onSave, saved, locked }) {
-  const { p } = out, rough = out.comp?.kind === "comp";
-  const [market, setMarket] = useState("1X2"), [sel, setSel] = useState(p.outcome), [odds, setOdds] = useState({}), [stake, setStake] = useState(""), [bank, setBank] = useState(readBank), [mine, setMine] = useState("");
+// edit (optional): the saved pick being changed, { id, market, selection, odds, stake, myProb }. The card then opens on that pick's market and selection with its numbers filled in,
+// and saving replaces it (pages/Analyze.jsx). Without it the card starts on the match result.
+function BetCard({ out, onSave, saved, locked, edit }) {
+  const { p } = out, rough = out.comp?.kind === "comp", editing = !!edit;
+  const [init] = useState(() => betStart(edit, p.outcome));
+  const [market, setMarket] = useState(init.market), [sel, setSel] = useState(init.sel), [odds, setOdds] = useState(init.odds), [stake, setStake] = useState(init.stake), [bank, setBank] = useState(readBank), [mine, setMine] = useState(init.mine);
   const keys = Object.keys(MARKETS[market].sel), prob = selProb(p, market, sel);
   const lab = (k) => (market === "1X2" ? (k === "H" ? out.H.name : k === "A" ? out.A.name : "Draw")
     : market === "DC" ? (k === "HD" ? `${out.H.name} or draw` : k === "DA" ? `Draw or ${out.A.name}` : "Either team wins") : MARKETS[market].sel[k]);
@@ -104,7 +108,7 @@ function BetCard({ out, onSave, saved, locked }) {
       {!a && <p className="small text-body-secondary">Enter the odds you are offered to compare them with the model's fair odds.</p>}
       {locked && <div className="alert alert-warning py-2 small"><i className="bi bi-clock-history me-2" />{locked} The calculator above still works.</div>}
       <Button className="w-100" variant="outline-primary" disabled={saved || !!locked} onClick={() => onSave({ market, selection: sel, prob, odds: o, stake: parseFloat(stake) > 0 ? parseFloat(stake) : null, myProb, mktProb: a?.mktProb ?? null })}>
-        <i className={`bi bi-${saved ? "check2" : "bookmark-plus"} me-2`} />{saved ? "Saved to My Picks" : "Save to My Picks"}
+        <i className={`bi bi-${saved ? "check2" : editing ? "arrow-repeat" : "bookmark-plus"} me-2`} />{saved ? (editing ? "Pick replaced" : "Saved to My Picks") : editing ? "Replace my pick" : "Save to My Picks"}
       </Button>
     </Card.Body></Card>
   );
@@ -114,7 +118,7 @@ function BetCard({ out, onSave, saved, locked }) {
 const Panel = ({ icon, title, right, children, className = "" }) => <Card className={"h-100 " + className}><Card.Body><Title icon={icon} right={right}>{title}</Title>{children}</Card.Body></Card>;
 const sum = (rows) => { const r = { w: 0, d: 0, l: 0, g: 0, btts: 0 }; rows.forEach((m) => { m.f > m.a ? r.w++ : m.f === m.a ? r.d++ : r.l++; r.g += m.f + m.a; if (m.f && m.a) r.btts++; }); return r; };
 
-export default function AnalysisView({ out, fx, byId, onSave, saved, ended, h2hInfo, onRequestH2H, details, mstats, detailsSlot, locked }) {
+export default function AnalysisView({ out, fx, byId, onSave, saved, ended, h2hInfo, onRequestH2H, details, mstats, detailsSlot, locked, edit }) {
   const { H, A, p, fh, fa, h2h, sH, sA, pgH, pgA } = out;
   const nm = (id) => byId[id]?.name ?? "Team";
   const [showAllH2H, setAll] = useState(false), [tab, setTab] = useState("model");
@@ -191,7 +195,7 @@ export default function AnalysisView({ out, fx, byId, onSave, saved, ended, h2hI
         <Col xs={12} lg={5}>{pitch}</Col><Col xs={12} lg={4}>{events}</Col><Col xs={12} lg={3}>{stats}</Col>
         <Col xs={12} md={6} xl={3}>{h2hCompact}</Col><Col xs={12} md={6} xl={3}>{formCompact}</Col><Col xs={12} md={6} xl={3}>{prediction}</Col><Col xs={12} md={6} xl={3}>{insights}</Col>
       </>) : (<>
-        <Col xs={12} lg={5}>{prediction}</Col><Col xs={12} lg={3}>{insights}</Col><Col xs={12} lg={4}><BetCard out={out} onSave={onSave} saved={saved} locked={locked} /></Col>
+        <Col xs={12} lg={5}>{prediction}</Col><Col xs={12} lg={3}>{insights}</Col><Col xs={12} lg={4}><BetCard out={out} onSave={onSave} saved={saved} locked={locked} edit={edit} /></Col>
         <Col xs={12} lg={5}>{pitch}</Col><Col xs={12} lg={4}>{h2hCompact}</Col><Col xs={12} lg={3}>{formCompact}</Col>
       </>)}
 

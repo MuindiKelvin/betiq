@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { addDoc, collection, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { collection, doc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { Alert, Button, Card, Col, Row } from "react-bootstrap";
 import { auth, db } from "../lib/firebase";
 import { fresh, loadResults, useComp } from "../lib/data";
 import { analyze } from "../lib/analysis";
-import { dayLabel, upcoming } from "../lib/util";
+import { MARKETS, dayLabel, pickLabel, upcoming } from "../lib/util";
+import { validEdit } from "../lib/pickstate";
 import { phaseOf, preMatchLock } from "../lib/phase";
 import { useLive } from "../lib/useLive";
 import AnalysisView from "../components/AnalysisView";
@@ -30,7 +31,10 @@ function Fixtures({ fixtures, byId, onOpen }) {
   );
 }
 
-export default function Analyze({ user, d, pre }) {
+// pre.edit (optional): a saved pick opened for changing (from My Picks). The analysis then starts on that pick's market and selection, and saving replaces it:
+// the new pick is created and the old one deleted in ONE batch, so a failure can never leave both or neither. onEditDone: leave edit mode (back to My Picks).
+export default function Analyze({ user, d, pre, onEditDone }) {
+  const [edit, setEdit] = useState(pre?.edit ?? null), saving = useRef(false);
   const [code, setCode] = useState(pre?.league ?? d.compCode ?? d.entries[0]?.code);
   const [h, setH] = useState(pre?.h ?? null), [a, setA] = useState(pre?.a ?? null);
   const { doc: liveDoc, nowMs } = useLive(), toast = useToast();
@@ -48,6 +52,7 @@ export default function Analyze({ user, d, pre }) {
 
   async function run(hid, aid) {
     setMsg(null); setOut(null); setSaved(false); setH2h(null);
+    if (edit && (hid !== pre?.h || aid !== pre?.a)) setEdit(null);   // a different match is a new pick, never a replacement of the one being edited
     const H = pool.find((t) => t.id === hid) ?? byId[hid], A = pool.find((t) => t.id === aid) ?? byId[aid];
     if (!H || !A || H.id === A.id) return setMsg({ type: "warning", text: "Pick two different teams." });
     setBusy(true);
@@ -64,12 +69,18 @@ export default function Analyze({ user, d, pre }) {
   const phase = out?.fx ? phaseOf(out.fx, liveDoc, nowMs) : null, lock = preMatchLock(phase);
   async function save(pick) {
     if (lock) { setMsg({ type: "danger", text: lock }); return; }
+    if (saving.current) return;   // a double tap must not save twice
+    saving.current = true;
     try {
-      const { H, A, fx } = out;
-      await addDoc(collection(db, "users", user.uid, "picks"), { v: 3, matchId: fx?.id ?? null, kickoff: phase?.t ?? fx?.t ?? null, league: code, homeId: H.id, awayId: A.id, home: H.name, away: A.name,
+      const { H, A, fx } = out, batch = writeBatch(db);
+      batch.set(doc(collection(db, "users", user.uid, "picks")), { v: 3, matchId: fx?.id ?? null, kickoff: phase?.t ?? fx?.t ?? null, league: code, homeId: H.id, awayId: A.id, home: H.name, away: A.name,
         market: pick.market, selection: pick.selection, prob: pick.prob, odds: pick.odds, stake: pick.stake, myProb: pick.myProb ?? null, mktProb: pick.mktProb ?? null, createdAt: serverTimestamp() });
-      setSaved(true); toast.push({ text: "Saved to My Picks" });
+      if (edit?.id) batch.delete(doc(db, "users", user.uid, "picks", edit.id));   // editing: the old pick goes in the same atomic write
+      await batch.commit();
+      setSaved(true);
+      if (edit?.id) { toast.push({ text: "Pick replaced" }); onEditDone?.(); } else toast.push({ text: "Saved to My Picks" });
     } catch (e) { setMsg({ type: "danger", text: "Could not save: " + e.message }); }
+    finally { saving.current = false; }
   }
   async function requestH2H() {
     setH2h((x) => ({ ...x, busy: true }));
@@ -79,8 +90,8 @@ export default function Analyze({ user, d, pre }) {
       setH2h((x) => ({ ...x, queued: true, busy: false }));
     } catch (e) { setH2h((x) => ({ ...x, busy: false })); setMsg({ type: "danger", text: "Could not queue the request: " + e.message }); }
   }
-  const changeComp = (c) => { setCode(c); setH(null); setA(null); setOut(null); setMsg(null); };
-  const back = () => { setOut(null); setMsg(null); setSaved(false); setH2h(null); window.scrollTo({ top: 0, behavior: "smooth" }); };   // back to the matches list
+  const changeComp = (c) => { setCode(c); setH(null); setA(null); setOut(null); setMsg(null); setEdit(null); };
+  const back = () => { setOut(null); setMsg(null); setSaved(false); setH2h(null); setEdit(null); window.scrollTo({ top: 0, behavior: "smooth" }); };   // back to the matches list
   const openFx = (m) => { setH(m.h); setA(m.a); run(m.h, m.a); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   return (
@@ -97,9 +108,14 @@ export default function Analyze({ user, d, pre }) {
           </Row>)}
       </Card.Body></Card>
       {msg && <Alert variant={msg.type} className="mb-0">{msg.text}</Alert>}
+      {edit && out && !busy && <Alert variant="info" className="mb-0 d-flex align-items-center gap-2 flex-wrap">
+        <i className="bi bi-pencil-square" aria-hidden="true" />
+        <span className="me-auto">Changing your pick{validEdit(edit) && <>: <strong>{MARKETS[edit.market].label}, {pickLabel(edit)}</strong></>}. {validEdit(edit) && "Its market, selection, odds, stake and % are filled in below. "}Choose what you want and press <strong>Replace my pick</strong>: the new pick takes the place of the old one.</span>
+        <Button size="sm" variant="outline-secondary" onClick={onEditDone}>Cancel</Button>
+      </Alert>}
       {busy && <Spin />}
       {out && !busy && <div><Button size="sm" variant="outline-secondary" onClick={back}><i className="bi bi-arrow-left me-1" />Back to matches</Button></div>}
-      {out && <AnalysisView out={out} fx={out.fx} byId={byId} onSave={save} saved={saved} locked={lock} h2hInfo={h2hInfo} onRequestH2H={requestH2H} details={out.details} />}
+      {out && <AnalysisView out={out} fx={out.fx} byId={byId} onSave={save} saved={saved} locked={lock} h2hInfo={h2hInfo} onRequestH2H={requestH2H} details={out.details} edit={edit} />}
       {!out && !busy && s.data && (fixtures.length ? <Fixtures fixtures={fixtures} byId={byId} onOpen={openFx} /> : <Alert variant="info">No upcoming fixtures in this competition right now. You can still pick any two teams above.</Alert>)}
     </div>
   );

@@ -32,7 +32,7 @@ function objectKeys(lit) {                          // lit = "{ a: 1, b, ...c }"
   return { keys, spread };
 }
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : /\.(jsx?|mjs)$/.test(e.name) ? [path.join(dir, e.name)] : []));
-function writes(re, calls = "setDoc|addDoc") {                               // every `setDoc(...)` / `addDoc(...)` whose first argument matches re -> [{ file, keys, spread, valueOf(key) }]
+function writes(re, calls = "setDoc|addDoc|batch\\.set") {                      // every `setDoc(...)` / `addDoc(...)` / `batch.set(...)` whose first argument matches re -> [{ file, keys, spread, valueOf(key) }]
   const out = [];
   for (const f of files(path.join(ROOT, "src"))) {
     const src = fs.readFileSync(f, "utf8");
@@ -76,7 +76,8 @@ ok("rules bind the request uid to the caller");
 /* ---------- picks ---------- */
 const pickRules = block("match /users/{uid}/picks/{id}"), pickAllowed = only(pickRules), pickRequired = all(pickRules);
 const pickWrites = writes(/"picks"/);
-assert.ok(pickWrites.length >= 2, `expected at least 2 pick write sites in src/, found ${pickWrites.length}`);
+assert.ok(pickWrites.length >= 3, `expected at least 3 pick write sites in src/ (analysis batch, match page, daily picks), found ${pickWrites.length}`);
+assert.ok(pickWrites.some((w) => w.file.endsWith("Analyze.jsx")), "the analysis page saves picks with batch.set: that write must be checked against the rules too");
 for (const w of pickWrites) {
   assert.ok(!w.spread, `${w.file}: a spread hides keys from this check`);
   for (const k of w.keys) assert.ok(pickAllowed.includes(k), `${w.file}: pick sends "${k}" but firestore.rules does not allow it`);
@@ -84,6 +85,15 @@ for (const w of pickWrites) {
   assert.match(w.body, /createdAt\s*:\s*serverTimestamp\(\)/); assert.match(w.body, /\bv\s*:\s*3\b/);
 }
 ok(`${pickWrites.length} pick write sites match the rules`);
+// Replacing a pick (analysis page, edit mode) deletes the old one in the same batch: only ever the signed-in user's own pick, which the owner-only delete rule allows.
+{
+  const dels = [];
+  for (const f of files(path.join(ROOT, "src"))) { const src = fs.readFileSync(f, "utf8"); for (const m of src.matchAll(/\bbatch\.delete\(/g)) dels.push({ file: path.relative(ROOT, f), arg: splitTop(src, m.index + m[0].length - 1, "(", ")").parts[0] }); }
+  assert.ok(dels.length >= 1, "the replace flow must delete the old pick in the same batch");
+  for (const x of dels) assert.match(x.arg, /doc\(\s*db\s*,\s*"users"\s*,\s*user\.uid\s*,\s*"picks"\s*,/, `${x.file}: batch.delete must target the signed-in user's own pick`);
+  assert.match(pickRules, /allow read, delete: if request\.auth != null && request\.auth\.uid == uid;/, "deleting a pick must stay owner-only");
+  ok(`${dels.length} batch delete(s) target only the signed-in user's own pick (owner-only rule)`);
+}
 assert.ok(!/allow[^;]*\bwrite\b/.test(pickRules), "the picks rules must not allow write (it would include update)");
 const editRule = /allow update:[^;]*;/.exec(pickRules)?.[0]; assert.ok(editRule, "the picks rules must have an update rule for editing odds and stake");
 const editable = list(/affectedKeys\(\)\.hasOnly\(\[([^\]]*)\]\)/.exec(editRule)?.[1] ?? "");

@@ -148,7 +148,7 @@ function Main() {
   const page = d && ({
     explore: (
       <Explore mode={mode} showSwitch={mode === "analyze" || !comp} onMode={(m) => { if (m === mode) return; clear(); if (m === "browse") setComp(null); setMode(m); }}>
-        {mode === "analyze" ? <Analyze key={pre ? `${pre.h}-${pre.a}-${pre.league}` : "new"} user={user} d={{ ...d, compCode: comp }} pre={pre} />
+        {mode === "analyze" ? <Analyze key={pre ? `${pre.h}-${pre.a}-${pre.league}-${pre.edit?.id ?? ""}` : "new"} user={user} d={{ ...d, compCode: comp }} pre={pre} onEditDone={() => { setMode("browse"); go("picks"); }} />
           : comp ? <Competition key={comp} d={d} code={comp} tab={compTab} setTab={setCompTab} nav={nav} onBack={back} /> : <Competitions d={d} nav={nav} />}
       </Explore>),
     live: <Live d={d} nav={nav} />,

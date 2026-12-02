@@ -3,7 +3,7 @@ import { deleteDoc, doc, updateDoc } from "firebase/firestore";
 import { Alert, Badge, Button, Card, Col, Form, ListGroup, Row } from "react-bootstrap";
 import { db } from "../lib/firebase";
 import { loadPicks } from "../lib/picks";
-import { canEditPick, editPatch, pickWithLive } from "../lib/pickstate";
+import { canEditPick, editPatch, pickWithLive, reanalyzePre } from "../lib/pickstate";
 import { minuteLabel, phaseOf } from "../lib/phase";
 import { useLive } from "../lib/useLive";
 import { MARKETS, dayDMY, dayLabel, dmy, pct, pickLabel, pickMarket } from "../lib/util";
@@ -17,7 +17,8 @@ import { useToast } from "../components/Toasts";
 import { reducedMotion } from "../lib/motion";
 
 // Inline form to add or change the numbers on an open pick: odds, stake, your own probability. onSave resolves to an error message or null.
-function EditForm({ p, onSave, onCancel }) {
+// onChange (optional): open the analysis on this pick to change its market or selection (the new pick replaces this one).
+function EditForm({ p, onSave, onCancel, onChange }) {
   const [odds, setOdds] = useState(p.odds ?? ""), [stake, setStake] = useState(p.stake ?? ""), [mine, setMine] = useState(p.myProb != null ? String(Math.round(p.myProb * 1000) / 10) : "");
   const [err, setErr] = useState(null), [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -33,7 +34,8 @@ function EditForm({ p, onSave, onCancel }) {
         <Col xs={6} md="auto" className="d-flex gap-2"><Button size="sm" disabled={busy} onClick={submit}>{busy ? "Saving…" : "Save"}</Button><Button size="sm" variant="outline-secondary" disabled={busy} onClick={onCancel}>Cancel</Button></Col>
       </Row>
       {err && <div className="text-danger small mt-2" role="alert">{err}</div>}
-      <div className="tiny text-body-secondary mt-2">Only odds, stake and your own % can be changed, and only before kick-off. To change the pick itself, tap Re-analyze, save the new pick and delete this one.</div>
+      <div className="tiny text-body-secondary mt-2">Odds, stake and your own % can be changed here, and only before kick-off.{onChange && " To switch to a different market or selection, open the analysis: this pick is already chosen there, and the new pick replaces it."}</div>
+      {onChange && <Button size="sm" variant="outline-primary" className="mt-2" onClick={onChange}><i className="bi bi-arrow-repeat me-1" aria-hidden="true" />Change market or selection</Button>}
     </div>
   );
 }
@@ -69,10 +71,10 @@ function PickLine({ p, lg, dense, canEdit, editing, flash, leaving, onGone, onEd
       </div>
       <div className="d-flex align-items-center gap-2">
         {canEdit && <Button size="sm" variant="link" className={"p-0 " + (editing ? "text-primary" : "text-body-secondary")} aria-label={p.odds ? "Edit odds and stake" : "Add odds and stake"} title={p.odds ? "Edit odds and stake" : "Add odds and stake"} aria-expanded={editing} onClick={() => onEdit(editing ? null : p.id)}><i className="bi bi-pencil-square" /></Button>}
-        {canEdit && p.homeId && p.awayId && <Button size="sm" variant="link" className="text-body-secondary p-0" aria-label="Re-analyze this match" title="Re-analyze this match to pick something else" onClick={() => onReanalyze(p)}><i className="bi bi-arrow-repeat" /></Button>}
+        {canEdit && p.homeId && p.awayId && <Button size="sm" variant="link" className="text-body-secondary p-0" aria-label="Change market or selection" title="Change the market or selection: opens the analysis with this pick filled in" onClick={() => onReanalyze(p)}><i className="bi bi-arrow-repeat" /></Button>}
         <Button size="sm" variant="link" className="text-body-secondary p-0" aria-label="Delete pick" onClick={() => onRemove(p.id)}><i className="bi bi-trash" /></Button>
       </div>
-      {editing && <EditForm p={p} onSave={onSave} onCancel={() => onEdit(null)} />}
+      {editing && <EditForm p={p} onSave={onSave} onCancel={() => onEdit(null)} onChange={p.homeId && p.awayId ? () => onReanalyze(p) : undefined} />}
     </ListGroup.Item>
   );
 }
@@ -196,7 +198,7 @@ export default function Picks({ user, d, history, nav }) {
     setOpened((o) => ({ ...o, [key]: true }));
     setTimeout(() => document.getElementById("r-" + key)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
-  const renderPick = (p) => <PickLine key={p.id} p={p} lg={d.byCode[p.league]} dense canEdit={canEditPick(p, nowMs)} editing={editId === p.id} flash={flash[p.id]} leaving={leaving === p.id} onGone={finish} onEdit={setEditId} onSave={update} onRemove={remove} onReanalyze={(x) => nav?.analyze({ league: x.league, h: x.homeId, a: x.awayId })} />;
+  const renderPick = (p) => <PickLine key={p.id} p={p} lg={d.byCode[p.league]} dense canEdit={canEditPick(p, nowMs)} editing={editId === p.id} flash={flash[p.id]} leaving={leaving === p.id} onGone={finish} onEdit={setEditId} onSave={update} onRemove={remove} onReanalyze={(x) => nav?.analyze(reanalyzePre(x))} />;
   const renderNode = (n) => n.type === "day"
     ? <Receipt key={n.r.key} r={n.r} d={d} who={who} open={isOpen(n.r)} onToggle={() => toggle(n.r)} onPreview={setPreview} renderPick={renderPick} />
     : <Group key={n.key} g={n} open={isGroupOpen(n)} onToggle={() => toggleGroup(n)}>{n.children.map(renderNode)}</Group>;
